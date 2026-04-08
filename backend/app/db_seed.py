@@ -1,12 +1,13 @@
 from datetime import datetime
 from uuid import UUID, uuid4
+from typing import Dict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User, Role, UserRole
 from app.core.security import get_password_hash
 
 
-async def create_default_roles(db: AsyncSession) -> dict[str, Role]:
+async def create_default_roles(db: AsyncSession) -> Dict[str, Role]:
     roles_data = [
         {"name": "Administrator", "code": "admin", "description": "System administrator with full access", "is_system_role": True},
         {"name": "Manager", "code": "manager", "description": "Manager with limited admin access", "is_system_role": True},

@@ -15,11 +15,12 @@ import {
   Row,
   Col,
   message,
-  Divider,
 } from 'antd'
-import { UploadOutlined, SaveOutlined, ArrowLeftOutlined } from '@ant-design/icons'
+import { UploadOutlined, SaveOutlined } from '@ant-design/icons'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import dayjs from 'dayjs'
 import type { Asset } from '../types'
+import { getAsset, createAsset, updateAsset } from '../api/assets'
 import PageHeader from '../assets/components/common/PageHeader'
 
 const { TextArea } = Input
@@ -28,42 +29,30 @@ interface AssetFormPageProps {
   mode: 'create' | 'edit'
 }
 
-const mockAsset: Asset = {
-  id: '1',
-  code: 'AST-00001',
-  name: 'Dell笔记本电脑 P5520',
-  type: 'electronics',
-  categoryId: 'cat-1',
-  categoryName: '电子设备',
-  serialNumber: 'SN2023DELL5520',
-  brand: 'Dell',
-  model: 'Precision P5520',
-  description: 'Dell移动工作站',
-  images: [],
-  status: 'active',
-  purchasePrice: 8999,
-  purchaseDate: '2023-06-15',
-  supplier: 'Dell官方旗舰店',
-  warrantyExpiry: '2026-06-14',
-  currentValue: 7500,
-  locationId: 'loc-1',
-  locationName: '总部办公楼 3层 301',
-  createdAt: '2023-06-15 10:30:00',
-  updatedAt: '2024-01-15 14:20:00',
-}
+const categoryTreeData = [
+  { value: 'cat-1', title: '电子设备', children: [{ value: 'cat-1-1', title: '电脑' }, { value: 'cat-1-2', title: '手机' }] },
+  { value: 'cat-2', title: '交通工具', children: [{ value: 'cat-2-1', title: '轿车' }, { value: 'cat-2-2', title: '货车' }] },
+  { value: 'cat-3', title: '办公设备' },
+]
+
+const locationTreeData = [
+  { value: 'loc-1', title: '总部办公楼', children: [{ value: 'loc-1-1', title: '3层 301' }, { value: 'loc-1-2', title: '3层 302' }] },
+  { value: 'loc-2', title: '研发中心' },
+  { value: 'loc-3', title: '仓库', children: [{ value: 'loc-3-1', title: 'A区 A-01' }, { value: 'loc-3-2', title: 'B区 B-01' }] },
+]
 
 const AssetFormPage: React.FC<AssetFormPageProps> = ({ mode }) => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [form] = Form.useForm()
-  const [selectedLocation, setSelectedLocation] = useState<string | undefined>()
 
   const { data: asset } = useQuery({
     queryKey: ['asset', id],
     queryFn: async () => {
-      await new Promise((r) => setTimeout(r, 500))
-      return mockAsset
+      if (!id) throw new Error('Asset ID is required')
+      const response = await getAsset(id)
+      return response.data as Asset
     },
     enabled: mode === 'edit' && !!id,
   })
@@ -72,21 +61,20 @@ const AssetFormPage: React.FC<AssetFormPageProps> = ({ mode }) => {
     if (asset && mode === 'edit') {
       form.setFieldsValue({
         ...asset,
-        purchaseDate: asset.purchaseDate ? undefined : undefined,
-        warrantyExpiry: asset.warrantyExpiry ? undefined : undefined,
+        purchaseDate: asset.purchaseDate ? dayjs(asset.purchaseDate) : null,
+        warrantyExpiry: asset.warrantyExpiry ? dayjs(asset.warrantyExpiry) : null,
       })
     }
   }, [asset, mode, form])
 
   const createMutation = useMutation({
     mutationFn: async (values: Partial<Asset>) => {
-      await new Promise((r) => setTimeout(r, 1000))
-      return { success: true, id: Date.now().toString() }
+      return createAsset(values)
     },
-    onSuccess: (data) => {
+    onSuccess: (response) => {
       message.success('创建成功')
       queryClient.invalidateQueries({ queryKey: ['assets'] })
-      navigate(`/assets/${data.id}`)
+      navigate(`/assets/${(response.data as Asset).id}`)
     },
     onError: () => {
       message.error('创建失败')
@@ -95,8 +83,8 @@ const AssetFormPage: React.FC<AssetFormPageProps> = ({ mode }) => {
 
   const updateMutation = useMutation({
     mutationFn: async (values: Partial<Asset>) => {
-      await new Promise((r) => setTimeout(r, 1000))
-      return { success: true }
+      if (!id) throw new Error('Asset ID is required')
+      return updateAsset(id, values)
     },
     onSuccess: () => {
       message.success('更新成功')
@@ -110,26 +98,19 @@ const AssetFormPage: React.FC<AssetFormPageProps> = ({ mode }) => {
   })
 
   const handleSubmit = (values: Partial<Asset>) => {
+    const submitData = {
+      ...values,
+      purchaseDate: values.purchaseDate?.format('YYYY-MM-DD'),
+      warrantyExpiry: values.warrantyExpiry?.format('YYYY-MM-DD'),
+    }
     if (mode === 'create') {
-      createMutation.mutate(values)
+      createMutation.mutate(submitData)
     } else {
-      updateMutation.mutate(values)
+      updateMutation.mutate(submitData)
     }
   }
 
   const isPending = createMutation.isPending || updateMutation.isPending
-
-  const categoryTreeData = [
-    { value: 'cat-1', title: '电子设备', children: [{ value: 'cat-1-1', title: '电脑' }, { value: 'cat-1-2', title: '手机' }] },
-    { value: 'cat-2', title: '交通工具', children: [{ value: 'cat-2-1', title: '轿车' }, { value: 'cat-2-2', title: '货车' }] },
-    { value: 'cat-3', title: '办公设备' },
-  ]
-
-  const locationTreeData = [
-    { value: 'loc-1', title: '总部办公楼', children: [{ value: 'loc-1-1', title: '3层 301' }, { value: 'loc-1-2', title: '3层 302' }] },
-    { value: 'loc-2', title: '研发中心' },
-    { value: 'loc-3', title: '仓库', children: [{ value: 'loc-3-1', title: 'A区 A-01' }, { value: 'loc-3-2', title: 'B区 B-01' }] },
-  ]
 
   return (
     <div>
@@ -295,7 +276,6 @@ const AssetFormPage: React.FC<AssetFormPageProps> = ({ mode }) => {
                   placeholder="请选择位置"
                   treeData={locationTreeData}
                   treeDefaultExpandAll
-                  onChange={setSelectedLocation}
                 />
               </Form.Item>
             </Col>

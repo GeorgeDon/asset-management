@@ -7,7 +7,6 @@ import {
   Tag,
   Button,
   Space,
-  Timeline,
   Table,
   Avatar,
   Modal,
@@ -19,111 +18,11 @@ import {
   EditOutlined,
   DeleteOutlined,
   TeamOutlined,
-  ArrowLeftOutlined,
 } from '@ant-design/icons'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Asset, Assignment, MaintenanceRecord, ChangeLog } from '../types'
+import { getAsset, deleteAsset } from '../api/assets'
 import PageHeader from '../assets/components/common/PageHeader'
-
-const mockAsset: Asset = {
-  id: '1',
-  code: 'AST-00001',
-  name: 'Dell笔记本电脑 P5520',
-  type: 'electronics',
-  categoryId: 'cat-1',
-  categoryName: '电子设备',
-  serialNumber: 'SN2023DELL5520',
-  brand: 'Dell',
-  model: 'Precision P5520',
-  description: 'Dell移动工作站，适用于设计和开发工作',
-  images: [],
-  status: 'active',
-  purchasePrice: 8999,
-  purchaseDate: '2023-06-15',
-  supplier: 'Dell官方旗舰店',
-  warrantyExpiry: '2026-06-14',
-  currentValue: 7500,
-  locationId: 'loc-1',
-  locationName: '总部办公楼 3层 301',
-  building: '总部办公楼',
-  floor: '3层',
-  room: '301',
-  assignedTo: 'user-1',
-  assignedToName: '张三',
-  assignmentDate: '2023-07-01',
-  createdAt: '2023-06-15 10:30:00',
-  updatedAt: '2024-01-15 14:20:00',
-}
-
-const mockAssignments: Assignment[] = [
-  {
-    id: '1',
-    assetId: '1',
-    assetName: 'Dell笔记本电脑 P5520',
-    assignedTo: 'user-1',
-    assignedToName: '张三',
-    assignedBy: 'admin',
-    assignedByName: '管理员',
-    assignmentDate: '2023-07-01',
-    status: 'active',
-  },
-  {
-    id: '2',
-    assetId: '1',
-    assetName: 'Dell笔记本电脑 P5520',
-    assignedTo: 'admin',
-    assignedToName: '管理员',
-    assignedBy: 'admin',
-    assignedByName: '管理员',
-    assignmentDate: '2023-06-15',
-    actualReturnDate: '2023-06-30',
-    status: 'returned',
-  },
-]
-
-const mockMaintenance: MaintenanceRecord[] = [
-  {
-    id: '1',
-    assetId: '1',
-    assetName: 'Dell笔记本电脑 P5520',
-    type: 'preventive',
-    status: 'completed',
-    description: '定期保养，更换硅脂，清理风扇',
-    cost: 200,
-    technician: '技术支持部',
-    scheduledDate: '2024-01-10',
-    completedDate: '2024-01-10',
-    createdAt: '2024-01-05',
-    updatedAt: '2024-01-10',
-  },
-]
-
-const mockChangeLogs: ChangeLog[] = [
-  {
-    id: '1',
-    entityType: 'asset',
-    entityId: '1',
-    entityName: 'Dell笔记本电脑 P5520',
-    field: 'status',
-    oldValue: 'in_storage',
-    newValue: 'active',
-    changedBy: 'admin',
-    changedByName: '管理员',
-    changedAt: '2023-07-01 09:30:00',
-  },
-  {
-    id: '2',
-    entityType: 'asset',
-    entityId: '1',
-    entityName: 'Dell笔记本电脑 P5520',
-    field: 'location',
-    oldValue: '仓库 A区 A-01',
-    newValue: '总部办公楼 3层 301',
-    changedBy: 'admin',
-    changedByName: '管理员',
-    changedAt: '2023-07-01 09:35:00',
-  },
-]
 
 const statusMap: Record<string, { color: string; text: string }> = {
   active: { color: 'green', text: '使用中' },
@@ -147,25 +46,29 @@ const AssetDetailPage: React.FC = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState('info')
 
-  const { data: asset = mockAsset, isLoading } = useQuery({
+  const { data: response, isLoading } = useQuery({
     queryKey: ['asset', id],
     queryFn: async () => {
-      await new Promise((r) => setTimeout(r, 500))
-      return mockAsset
+      if (!id) throw new Error('Asset ID is required')
+      return getAsset(id)
     },
+    enabled: !!id,
   })
 
+  const asset = response?.data as Asset | undefined
+
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await new Promise((r) => setTimeout(r, 500))
-      return { success: true }
+    mutationFn: async (assetId: string) => {
+      await deleteAsset(assetId)
     },
     onSuccess: () => {
       message.success('删除成功')
       queryClient.invalidateQueries({ queryKey: ['assets'] })
       navigate('/assets')
+    },
+    onError: () => {
+      message.error('删除失败')
     },
   })
 
@@ -226,7 +129,7 @@ const AssetDetailPage: React.FC = () => {
     { title: '新值', dataIndex: 'newValue', ellipsis: true },
   ]
 
-  const tabItems = [
+  const tabItems = asset ? [
     {
       key: 'info',
       label: '资产信息',
@@ -240,7 +143,7 @@ const AssetDetailPage: React.FC = () => {
           <Descriptions.Item label="型号">{asset.model}</Descriptions.Item>
           <Descriptions.Item label="序列号">{asset.serialNumber}</Descriptions.Item>
           <Descriptions.Item label="状态">
-            <Tag color={statusMap[asset.status].color}>{statusMap[asset.status].text}</Tag>
+            <Tag color={statusMap[asset.status]?.color}>{statusMap[asset.status]?.text}</Tag>
           </Descriptions.Item>
           <Descriptions.Item label="购置日期">{asset.purchaseDate}</Descriptions.Item>
           <Descriptions.Item label="保修到期">{asset.warrantyExpiry}</Descriptions.Item>
@@ -270,21 +173,27 @@ const AssetDetailPage: React.FC = () => {
     {
       key: 'assignments',
       label: '分配历史',
-      children: <Table columns={assignmentColumns} dataSource={mockAssignments} rowKey="id" pagination={false} />,
+      children: <Table columns={assignmentColumns} dataSource={[]} rowKey="id" pagination={false} />,
     },
     {
       key: 'maintenance',
       label: '维护记录',
-      children: (
-        <Table columns={maintenanceColumns} dataSource={mockMaintenance} rowKey="id" pagination={false} />
-      ),
+      children: <Table columns={maintenanceColumns} dataSource={[]} rowKey="id" pagination={false} />,
     },
     {
       key: 'changes',
       label: '变更日志',
-      children: <Table columns={changeLogColumns} dataSource={mockChangeLogs} rowKey="id" pagination={false} />,
+      children: <Table columns={changeLogColumns} dataSource={[]} rowKey="id" pagination={false} />,
     },
-  ]
+  ] : []
+
+  if (isLoading) {
+    return <Card loading />
+  }
+
+  if (!asset) {
+    return <Card>资产不存在</Card>
+  }
 
   return (
     <div>
@@ -319,13 +228,13 @@ const AssetDetailPage: React.FC = () => {
       />
 
       <Card>
-        <Tabs items={tabItems} activeKey={activeTab} onChange={setActiveTab} />
+        <Tabs items={tabItems} />
       </Card>
 
       <Modal
         title="确认删除"
         open={deleteModalOpen}
-        onOk={() => deleteMutation.mutate(id!)}
+        onOk={() => id && deleteMutation.mutate(id)}
         onCancel={() => setDeleteModalOpen(false)}
         confirmLoading={deleteMutation.isPending}
       >

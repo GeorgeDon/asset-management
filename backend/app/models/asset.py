@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 from uuid import UUID
 from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
@@ -51,7 +51,7 @@ class Asset(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    metadata: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    extra_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
 
     category: Mapped["Category"] = relationship("Category", back_populates="assets")
     model: Mapped[Optional["Model"]] = relationship("Model", back_populates="assets")
@@ -74,7 +74,7 @@ class AssetMetadata(Base):
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=UUID)
     asset_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("assets.id", ondelete="CASCADE"), nullable=False)
     key: Mapped[str] = mapped_column(String(100), nullable=False)
-    value: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    value: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     value_type: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -90,7 +90,7 @@ class Model(Base):
     model_number: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     manufacturer_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("manufacturers.id"), nullable=False)
     category_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("categories.id"), nullable=False)
-    specifications: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    specifications: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     datasheet_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True)
