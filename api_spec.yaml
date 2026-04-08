@@ -1,0 +1,2090 @@
+openapi: 3.0.3
+info:
+  title: Asset Management API
+  description: |
+    资产管理系统 RESTful API 规范
+    
+    ## 认证说明
+    所有需认证的接口需要在 Header 中携带 JWT Token：
+    ```
+    Authorization: Bearer <access_token>
+    ```
+    
+    ## 分页规范
+    - 默认页码：1
+    - 默认每页数量：20
+    - 最大每页数量：100
+  version: 1.0.0
+  contact:
+    name: API Support
+
+servers:
+  - url: /api/v1
+    description: API v1
+
+tags:
+  - name: auth
+    description: 认证模块
+  - name: users
+    description: 用户模块
+  - name: assets
+    description: 资产模块
+  - name: categories
+    description: 资产分类模块
+  - name: locations
+    description: 位置管理模块
+  - name: assignments
+    description: 分配管理模块
+  - name: maintenance
+    description: 维护管理模块
+  - name: reports
+    description: 报表模块
+
+paths:
+  # ============================================================
+  # 认证模块
+  # ============================================================
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: 用户登录
+      description: 使用用户名密码登录，获取访问令牌和刷新令牌
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: 刷新Token
+      description: 使用刷新令牌获取新的访问令牌
+      security:
+        - refreshToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: 用户登出
+      description: 使当前刷新令牌失效
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 登出成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  # ============================================================
+  # 用户模块
+  # ============================================================
+  /users:
+    get:
+      tags: [users]
+      summary: 用户列表
+      description: 获取用户列表，支持分页、筛选和排序
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: keyword
+          in: query
+          description: 搜索关键字（匹配用户名、邮箱、手机号）
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: 用户状态
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - name: role
+          in: query
+          description: 用户角色
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: department
+          in: query
+          description: 部门
+          schema:
+            type: string
+        - name: sort_by
+          in: query
+          description: 排序字段
+          schema:
+            type: string
+            enum: [id, username, email, created_at, updated_at]
+        - name: order
+          in: query
+          description: 排序方向
+          schema:
+            $ref: '#/components/schemas/SortOrder'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags: [users]
+      summary: 创建用户
+      description: 创建新用户（仅管理员可操作）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /users/{id}:
+    get:
+      tags: [users]
+      summary: 用户详情
+      description: 获取指定用户的详细信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [users]
+      summary: 更新用户
+      description: 更新指定用户的详细信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [users]
+      summary: 删除用户
+      description: 删除指定用户（软删除）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================================
+  # 资产模块
+  # ============================================================
+  /assets:
+    get:
+      tags: [assets]
+      summary: 资产列表
+      description: 获取资产列表，支持分页、筛选、排序和搜索
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: keyword
+          in: query
+          description: 搜索关键字（匹配资产名称、编号、序列号）
+          schema:
+            type: string
+        - name: category_id
+          in: query
+          description: 分类ID
+          schema:
+            type: integer
+        - name: status
+          in: query
+          description: 资产状态
+          schema:
+            $ref: '#/components/schemas/AssetStatus'
+        - name: location_id
+          in: query
+          description: 位置ID
+          schema:
+            type: integer
+        - name: assigned_to
+          in: query
+          description: 分配给的用户ID
+          schema:
+            type: integer
+        - name: purchase_date_from
+          in: query
+          description: 购买日期起始
+          schema:
+            type: string
+            format: date
+        - name: purchase_date_to
+          in: query
+          description: 购买日期结束
+          schema:
+            type: string
+            format: date
+        - name: min_value
+          in: query
+          description: 最小价值
+          schema:
+            type: number
+            format: decimal
+        - name: max_value
+          in: query
+          description: 最大价值
+          schema:
+            type: number
+            format: decimal
+        - name: sort_by
+          in: query
+          description: 排序字段
+          schema:
+            type: string
+            enum: [id, name, asset_no, purchase_date, purchase_price, current_value, created_at]
+        - name: order
+          in: query
+          description: 排序方向
+          schema:
+            $ref: '#/components/schemas/SortOrder'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [assets]
+      summary: 创建资产
+      description: 创建新资产
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssetRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /assets/{id}:
+    get:
+      tags: [assets]
+      summary: 资产详情
+      description: 获取指定资产的详细信息，包含分配历史和维护记录
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [assets]
+      summary: 更新资产
+      description: 更新指定资产的信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAssetRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [assets]
+      summary: 删除资产
+      description: 删除指定资产（软删除）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /assets/bulk:
+    post:
+      tags: [assets]
+      summary: 批量创建资产
+      description: 批量创建多个资产
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkCreateAssetRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkAssetResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    put:
+      tags: [assets]
+      summary: 批量更新资产
+      description: 批量更新多个资产
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkUpdateAssetRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkAssetResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /assets/export:
+    get:
+      tags: [assets]
+      summary: 导出资产数据
+      description: 导出资产数据为指定格式
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: format
+          in: query
+          description: 导出格式
+          schema:
+            type: string
+            enum: [csv, excel, pdf]
+            default: csv
+        - name: category_id
+          in: query
+          description: 分类ID筛选
+          schema:
+            type: integer
+        - name: status
+          in: query
+          description: 资产状态筛选
+          schema:
+            $ref: '#/components/schemas/AssetStatus'
+        - name: location_id
+          in: query
+          description: 位置ID筛选
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 导出成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================================
+  # 资产分类模块
+  # ============================================================
+  /categories:
+    get:
+      tags: [categories]
+      summary: 分类列表
+      description: 获取所有资产分类
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [categories]
+      summary: 创建分类
+      description: 创建新的资产分类
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /categories/{id}:
+    get:
+      tags: [categories]
+      summary: 分类详情
+      description: 获取指定分类的详细信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CategoryId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [categories]
+      summary: 更新分类
+      description: 更新指定分类的信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CategoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCategoryRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [categories]
+      summary: 删除分类
+      description: 删除指定分类（需确保无关联资产）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CategoryId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ============================================================
+  # 位置管理模块
+  # ============================================================
+  /locations:
+    get:
+      tags: [locations]
+      summary: 位置列表
+      description: 获取所有位置
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [locations]
+      summary: 创建位置
+      description: 创建新的位置
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLocationRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /locations/tree:
+    get:
+      tags: [locations]
+      summary: 位置树形结构
+      description: 获取位置层级树形结构
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationTreeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /locations/{id}:
+    get:
+      tags: [locations]
+      summary: 位置详情
+      description: 获取指定位置的详细信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LocationId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [locations]
+      summary: 更新位置
+      description: 更新指定位置的信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LocationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLocationRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [locations]
+      summary: 删除位置
+      description: 删除指定位置（需确保无关联资产）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LocationId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ============================================================
+  # 分配管理模块
+  # ============================================================
+  /assignments:
+    post:
+      tags: [assignments]
+      summary: 分配资产
+      description: 将资产分配给用户
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssignmentRequest'
+      responses:
+        '201':
+          description: 分配成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /assignments/{id}/return:
+    post:
+      tags: [assignments]
+      summary: 归还资产
+      description: 用户归还已分配的资产
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          description: 分配记录ID
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnAssetRequest'
+      responses:
+        '200':
+          description: 归还成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================================
+  # 维护管理模块
+  # ============================================================
+  /maintenance:
+    get:
+      tags: [maintenance]
+      summary: 维护记录列表
+      description: 获取维护记录列表
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: asset_id
+          in: query
+          description: 资产ID
+          schema:
+            type: integer
+        - name: type
+          in: query
+          description: 维护类型
+          schema:
+            $ref: '#/components/schemas/MaintenanceType'
+        - name: status
+          in: query
+          description: 维护状态
+          schema:
+            $ref: '#/components/schemas/MaintenanceStatus'
+        - name: scheduled_date_from
+          in: query
+          description: 计划日期起始
+          schema:
+            type: string
+            format: date
+        - name: scheduled_date_to
+          in: query
+          description: 计划日期结束
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [maintenance]
+      summary: 创建维护记录
+      description: 创建新的维护计划或记录
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMaintenanceRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /maintenance/{id}:
+    get:
+      tags: [maintenance]
+      summary: 维护记录详情
+      description: 获取指定维护记录的详细信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          description: 维护记录ID
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [maintenance]
+      summary: 更新维护记录
+      description: 更新指定维护记录的信息
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          description: 维护记录ID
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMaintenanceRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [maintenance]
+      summary: 删除维护记录
+      description: 删除指定维护记录
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          description: 维护记录ID
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================================
+  # 报表模块
+  # ============================================================
+  /reports/dashboard:
+    get:
+      tags: [reports]
+      summary: 仪表盘数据
+      description: 获取仪表盘统计数据
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /reports/assets-by-category:
+    get:
+      tags: [reports]
+      summary: 按分类统计
+      description: 获取按资产分类统计的数据
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /reports/assets-by-status:
+    get:
+      tags: [reports]
+      summary: 按状态统计
+      description: 获取按资产状态统计的数据
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /reports/depreciation:
+    get:
+      tags: [reports]
+      summary: 折旧报表
+      description: 获取资产折旧报表
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category_id
+          in: query
+          description: 分类ID筛选
+          schema:
+            type: integer
+        - name: as_of_date
+          in: query
+          description: 报表日期
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepreciationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+# ============================================================
+# 组件定义
+# ============================================================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: 页码（从1开始）
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      description: 每页数量
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    UserId:
+      name: id
+      in: path
+      description: 用户ID
+      required: true
+      schema:
+        type: integer
+    AssetId:
+      name: id
+      in: path
+      description: 资产ID
+      required: true
+      schema:
+        type: integer
+    CategoryId:
+      name: id
+      in: path
+      description: 分类ID
+      required: true
+      schema:
+        type: integer
+    LocationId:
+      name: id
+      in: path
+      description: 位置ID
+      required: true
+      schema:
+        type: integer
+
+  responses:
+    BadRequest:
+      description: 请求参数错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: 未授权或Token无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: 权限不足
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 资源冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  # ============================================================
+  # Schema 定义
+  # ============================================================
+  schemas:
+    # ---- 枚举类型 ----
+    UserStatus:
+      type: string
+      enum: [active, inactive, locked]
+      description: 用户状态
+
+    UserRole:
+      type: string
+      enum: [admin, manager, user]
+      description: 用户角色
+
+    AssetStatus:
+      type: string
+      enum: [available, assigned, maintenance, retired, lost]
+      description: 资产状态
+
+    MaintenanceType:
+      type: string
+      enum: [preventive, corrective, inspection]
+      description: 维护类型
+
+    MaintenanceStatus:
+      type: string
+      enum: [scheduled, in_progress, completed, cancelled]
+      description: 维护状态
+
+    SortOrder:
+      type: string
+      enum: [asc, desc]
+      description: 排序方向
+
+    # ---- 请求 Schema ----
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: 用户名
+        password:
+          type: string
+          description: 密码
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          description: 刷新令牌
+
+    CreateUserRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+        - role
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          description: 用户名
+        email:
+          type: string
+          format: email
+          description: 邮箱
+        password:
+          type: string
+          minLength: 8
+          description: 密码
+        role:
+          $ref: '#/components/schemas/UserRole'
+        phone:
+          type: string
+          description: 手机号
+        department:
+          type: string
+          description: 部门
+        position:
+          type: string
+          description: 职位
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        department:
+          type: string
+        position:
+          type: string
+        status:
+          $ref: '#/components/schemas/UserStatus'
+
+    CreateAssetRequest:
+      type: object
+      required:
+        - name
+        - asset_no
+        - category_id
+        - purchase_price
+        - purchase_date
+      properties:
+        name:
+          type: string
+          description: 资产名称
+        asset_no:
+          type: string
+          description: 资产编号
+        serial_no:
+          type: string
+          description: 序列号
+        category_id:
+          type: integer
+          description: 分类ID
+        location_id:
+          type: integer
+          description: 位置ID
+        purchase_price:
+          type: number
+          format: decimal
+          description: 购买价格
+        purchase_date:
+          type: string
+          format: date
+          description: 购买日期
+        warranty_months:
+          type: integer
+          description: 保修期（月）
+        depreciation_years:
+          type: integer
+          description: 折旧年限
+        description:
+          type: string
+          description: 描述
+        custom_fields:
+          type: object
+          additionalProperties: true
+          description: 自定义字段
+
+    UpdateAssetRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        serial_no:
+          type: string
+        category_id:
+          type: integer
+        location_id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/AssetStatus'
+        purchase_price:
+          type: number
+          format: decimal
+        purchase_date:
+          type: string
+          format: date
+        warranty_months:
+          type: integer
+        depreciation_years:
+          type: integer
+        description:
+          type: string
+        custom_fields:
+          type: object
+          additionalProperties: true
+
+    BulkCreateAssetRequest:
+      type: object
+      required:
+        - assets
+      properties:
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateAssetRequest'
+
+    BulkUpdateAssetRequest:
+      type: object
+      required:
+        - assets
+      properties:
+        assets:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+            properties:
+              id:
+                type: integer
+              data:
+                $ref: '#/components/schemas/UpdateAssetRequest'
+
+    CreateCategoryRequest:
+      type: object
+      required:
+        - name
+        - code
+      properties:
+        name:
+          type: string
+          description: 分类名称
+        code:
+          type: string
+          description: 分类编码
+        parent_id:
+          type: integer
+          description: 父分类ID
+        description:
+          type: string
+          description: 描述
+
+    UpdateCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        parent_id:
+          type: integer
+        description:
+          type: string
+
+    CreateLocationRequest:
+      type: object
+      required:
+        - name
+        - code
+      properties:
+        name:
+          type: string
+          description: 位置名称
+        code:
+          type: string
+          description: 位置编码
+        parent_id:
+          type: integer
+          description: 父位置ID
+        address:
+          type: string
+          description: 地址
+        description:
+          type: string
+
+    UpdateLocationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        parent_id:
+          type: integer
+        address:
+          type: string
+        description:
+          type: string
+
+    CreateAssignmentRequest:
+      type: object
+      required:
+        - asset_id
+        - user_id
+      properties:
+        asset_id:
+          type: integer
+          description: 资产ID
+        user_id:
+          type: integer
+          description: 用户ID
+        notes:
+          type: string
+          description: 备注
+
+    ReturnAssetRequest:
+      type: object
+      properties:
+        notes:
+          type: string
+          description: 归还备注
+
+    CreateMaintenanceRequest:
+      type: object
+      required:
+        - asset_id
+        - type
+        - scheduled_date
+      properties:
+        asset_id:
+          type: integer
+          description: 资产ID
+        type:
+          $ref: '#/components/schemas/MaintenanceType'
+        status:
+          $ref: '#/components/schemas/MaintenanceStatus'
+        scheduled_date:
+          type: string
+          format: date
+          description: 计划日期
+        completed_date:
+          type: string
+          format: date
+          description: 完成日期
+        cost:
+          type: number
+          format: decimal
+          description: 维护费用
+        description:
+          type: string
+          description: 维护描述
+        vendor:
+          type: string
+          description: 供应商
+
+    UpdateMaintenanceRequest:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/MaintenanceType'
+        status:
+          $ref: '#/components/schemas/MaintenanceStatus'
+        scheduled_date:
+          type: string
+          format: date
+        completed_date:
+          type: string
+          format: date
+        cost:
+          type: number
+          format: decimal
+        description:
+          type: string
+        vendor:
+          type: string
+
+    # ---- 响应 Schema ----
+    TokenPair:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: 访问令牌
+        refresh_token:
+          type: string
+          description: 刷新令牌
+        token_type:
+          type: string
+          example: bearer
+        expires_in:
+          type: integer
+          description: 访问令牌有效期（秒）
+
+    LoginResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserResponse'
+        tokens:
+          $ref: '#/components/schemas/TokenPair'
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        phone:
+          type: string
+        department:
+          type: string
+        position:
+          type: string
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/UserResponse'
+        - type: object
+          properties:
+            last_login:
+              type: string
+              format: date-time
+            assigned_assets_count:
+              type: integer
+
+    UserListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+
+    AssetResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        asset_no:
+          type: string
+        serial_no:
+          type: string
+        category_id:
+          type: integer
+        category_name:
+          type: string
+        location_id:
+          type: integer
+        location_name:
+          type: string
+        status:
+          $ref: '#/components/schemas/AssetStatus'
+        purchase_price:
+          type: number
+          format: decimal
+        purchase_date:
+          type: string
+          format: date
+        current_value:
+          type: number
+          format: decimal
+        warranty_end_date:
+          type: string
+          format: date
+        assigned_to:
+          type: integer
+          nullable: true
+        assigned_user:
+          type: string
+          nullable: true
+        depreciation_years:
+          type: integer
+        description:
+          type: string
+        custom_fields:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AssetDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/AssetResponse'
+        - type: object
+          properties:
+            assignment_history:
+              type: array
+              items:
+                $ref: '#/components/schemas/AssignmentResponse'
+            maintenance_records:
+              type: array
+              items:
+                $ref: '#/components/schemas/MaintenanceResponse'
+
+    AssetListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+
+    BulkAssetResponse:
+      type: object
+      properties:
+        success:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetResponse'
+        failed:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              errors:
+                type: array
+                items:
+                  type: string
+        total_success:
+          type: integer
+        total_failed:
+          type: integer
+
+    ExportResponse:
+      type: object
+      properties:
+        download_url:
+          type: string
+          description: 下载链接
+        expires_at:
+          type: string
+          format: date-time
+          description: 链接过期时间
+
+    CategoryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+        parent_id:
+          type: integer
+          nullable: true
+        parent_name:
+          type: string
+          nullable: true
+        description:
+          type: string
+        asset_count:
+          type: integer
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryResponse'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CategoryListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryResponse'
+        total:
+          type: integer
+
+    LocationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+        parent_id:
+          type: integer
+          nullable: true
+        parent_name:
+          type: string
+          nullable: true
+        address:
+          type: string
+        description:
+          type: string
+        asset_count:
+          type: integer
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationResponse'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LocationListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationResponse'
+        total:
+          type: integer
+
+    LocationTreeResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationResponse'
+
+    AssignmentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        asset_id:
+          type: integer
+        asset_name:
+          type: string
+        asset_no:
+          type: string
+        user_id:
+          type: integer
+        user_name:
+          type: string
+        assigned_date:
+          type: string
+          format: date
+        return_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          enum: [active, returned]
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    MaintenanceResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        asset_id:
+          type: integer
+        asset_name:
+          type: string
+        type:
+          $ref: '#/components/schemas/MaintenanceType'
+        status:
+          $ref: '#/components/schemas/MaintenanceStatus'
+        scheduled_date:
+          type: string
+          format: date
+        completed_date:
+          type: string
+          format: date
+          nullable: true
+        cost:
+          type: number
+          format: decimal
+        description:
+          type: string
+        vendor:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    MaintenanceDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/MaintenanceResponse'
+        - type: object
+          properties:
+            created_by:
+              type: string
+            assigned_to:
+              type: string
+
+    MaintenanceListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+
+    DashboardResponse:
+      type: object
+      properties:
+        total_assets:
+          type: integer
+        total_value:
+          type: number
+          format: decimal
+        assets_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        assets_by_category:
+          type: array
+          items:
+            type: object
+            properties:
+              category_id:
+                type: integer
+              category_name:
+                type: string
+              count:
+                type: integer
+        recent_assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignmentResponse'
+        upcoming_maintenance:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceResponse'
+
+    CategoryStatsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              category_id:
+                type: integer
+              category_name:
+                type: string
+              category_code:
+                type: string
+              total_assets:
+                type: integer
+              total_value:
+                type: number
+                format: decimal
+              available_count:
+                type: integer
+              assigned_count:
+                type: integer
+              maintenance_count:
+                type: integer
+        summary:
+          type: object
+          properties:
+            total_categories:
+              type: integer
+            total_assets:
+              type: integer
+            total_value:
+              type: number
+              format: decimal
+
+    StatusStatsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                $ref: '#/components/schemas/AssetStatus'
+              count:
+                type: integer
+              percentage:
+                type: number
+                format: float
+              total_value:
+                type: number
+                format: decimal
+        summary:
+          type: object
+          properties:
+            total_assets:
+              type: integer
+            total_value:
+              type: number
+              format: decimal
+
+    DepreciationResponse:
+      type: object
+      properties:
+        as_of_date:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              asset_id:
+                type: integer
+              asset_name:
+                type: string
+              asset_no:
+                type: string
+              category_name:
+                type: string
+              purchase_price:
+                type: number
+                format: decimal
+              purchase_date:
+                type: string
+                format: date
+              depreciation_years:
+                type: integer
+              accumulated_depreciation:
+                type: number
+                format: decimal
+              current_value:
+                type: number
+                format: decimal
+              depreciation_rate:
+                type: number
+                format: float
+        summary:
+          type: object
+          properties:
+            total_assets:
+              type: integer
+            total_original_value:
+              type: number
+              format: decimal
+            total_accumulated_depreciation:
+              type: number
+              format: decimal
+            total_current_value:
+              type: number
+              format: decimal
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              description: 错误码
+            message:
+              type: string
+              description: 错误信息
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+          example:
+            code: VALIDATION_ERROR
+            message: 请求参数验证失败
+            details:
+              - field: email
+                message: 邮箱格式不正确
